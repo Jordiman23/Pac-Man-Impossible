@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pac-Man de Guillermo: Edición Final Corregida</title>
+</head>
+<body style="background-color: black; color: white; font-family: Arial, sans-serif; margin: 0; padding: 20px; text-align: center;">
+
+    <div style="text-align: left; margin-bottom: 10px;">
+        <a href="index.html" style="
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 50px;
+            height: 50px;
+            background-color: #60A5FA;
+            color: white;
+            text-decoration: none;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(255,255,255,0.1);
+            cursor: pointer;
+        " title="Volver al inicio">
+            ⬅
+        </a>
+    </div>
+
+    <h2>🕹️ PAC-MAN GIGANTE: LOS 4 FANTASMAS</h2>
+    <p style="font-size: 18px;">
+        Puntos: <span id="score" style="color: yellow; font-weight: bold;">0</span> | 
+        Tiempo: <span id="tiempo" style="color: #00FF00; font-weight: bold;">0s</span> | 
+        <span id="estado" style="color: #00FFFF; font-weight: bold;">¡Esquívalos y come todo!</span>
+    </p>
+    
+    <canvas id="pacman" width="760" height="400" style="border: 4px solid blue; background-color: #000; border-radius: 10px;"></canvas>
+
+    <script>
+        const canvas = document.getElementById("pacman");
+        const ctx = canvas.getContext("2d");
+        const marcador = document.getElementById("score");
+        const marcadorTiempo = document.getElementById("tiempo");
+        const textoEstado = document.getElementById("estado");
+
+        let puntos = 0;
+        let segundos = 0;
+        let juegoTerminado = false; 
+        const tamañoCuadro = 40;
+
+        // 🗺️ MAPA CORREGIDO: Ahora el pasillo de abajo (fila 8) está lleno de ceros (bolitas)
+        let mapa = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+            [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+            [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+            [1,1,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,1,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        let pacman = { x: 1, y: 1 }; 
+
+        let fantasmas = [
+            { x: 8, y: 4, color: "red" },     
+            { x: 9, y: 4, color: "pink" },    
+            { x: 10, y: 4, color: "cyan" },   
+            { x: 9, y: 6, color: "orange" }   
+        ];
+
+        let reloj = setInterval(() => {
+            if (!juegoTerminado) {
+                segundos++;
+                marcadorTiempo.innerText = segundos + "s";
+            }
+        }, 1000);
+
+        function dibujarMapa() {
+            for (let fila = 0; fila < mapa.length; fila++) {
+                for (let columna = 0; columna < mapa[fila].length; columna++) {
+                    if (mapa[fila][columna] === 1) {
+                        ctx.fillStyle = "blue";
+                        ctx.fillRect(columna * tamañoCuadro, fila * tamañoCuadro, tamañoCuadro, tamañoCuadro);
+                    } else if (mapa[fila][columna] === 0) {
+                        ctx.fillStyle = "yellow";
+                        ctx.beginPath();
+                        ctx.arc(columna * tamañoCuadro + 20, fila * tamañoCuadro + 20, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        function dibujarPacman() {
+            ctx.fillStyle = "yellow";
+            ctx.beginPath();
+            ctx.arc(pacman.x * tamañoCuadro + 20, pacman.y * tamañoCuadro + 20, 15, 0.2 * Math.PI, 1.8 * Math.PI); 
+            ctx.lineTo(pacman.x * tamañoCuadro + 20, pacman.y * tamañoCuadro + 20);
+            ctx.fill();
+        }
+
+        function dibujarFantasmas() {
+            for (let f of fantasmas) {
+                ctx.fillStyle = f.color;
+                ctx.beginPath();
+                ctx.arc(f.x * tamañoCuadro + 20, f.y * tamañoCuadro + 20, 15, Math.PI, 0, false);
+                ctx.lineTo(f.x * tamañoCuadro + 35, f.y * tamañoCuadro + 35);
+                ctx.lineTo(f.x * tamañoCuadro + 5, f.y * tamañoCuadro + 35);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = "white";
+                ctx.beginPath();
+                ctx.arc(f.x * tamañoCuadro + 14, f.y * tamañoCuadro + 16, 4, 0, Math.PI * 2);
+                ctx.arc(f.x * tamañoCuadro + 26, f.y * tamañoCuadro + 16, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function moverFantasmas() {
+            if (juegoTerminado) return; 
+
+            let direcciones = [{x:0,y:-1}, {x:0,y:1}, {x:-1,y:0}, {x:1,y:0}];
+
+            for (let f of fantasmas) {
+                let opcionesValidas = [];
+
+                for (let dir of direcciones) {
+                    let fX = f.x + dir.x;
+                    let fY = f.y + dir.y;
+                    if (mapa[fY] && mapa[fY][fX] !== 1) {
+                        opcionesValidas.push(dir);
+                    }
+                }
+
+                if (opcionesValidas.length > 0) {
+                    let eleccion = opcionesValidas[Math.floor(Math.random() * opcionesValidas.length)];
+                    f.x += eleccion.x;
+                    f.y += eleccion.y;
+                }
+            }
+        }
+
+        function verificarVictoria() {
+            for (let fila = 0; fila < mapa.length; fila++) {
+                for (let columna = 0; columna < mapa[fila].length; columna++) {
+                    if (mapa[fila][columna] === 0) {
+                        return; 
+                    }
+                }
+            }
+            juegoTerminado = true;
+            clearInterval(reloj); 
+            textoEstado.style.color = "#00FF00"; 
+            textoEstado.innerText = "🏆 ¡HAS GANADO! Eres el rey de Pac-Man.";
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if (juegoTerminado) return; 
+
+            let proximoX = pacman.x;
+            let proximoY = pacman.y;
+            let seMovio = false;
+
+            if (e.key === "ArrowUp") { proximoY--; seMovio = true; }
+            if (e.key === "ArrowDown") { proximoY++; seMovio = true; }
+            if (e.key === "ArrowLeft") { proximoX--; seMovio = true; }
+            if (e.key === "ArrowRight") { proximoX++; seMovio = true; }
+
+            if (seMovio && proximoY >= 0 && proximoY < mapa.length && proximoX >= 0 && proximoX < mapa[0].length) {
+                if (mapa[proximoY][proximoX] !== 1) {
+                    pacman.x = proximoX;
+                    pacman.y = proximoY;
+
+                    if (mapa[pacman.y][pacman.x] === 0) {
+                        mapa[pacman.y][pacman.x] = 3; 
+                        puntos += 10;
+                        marcador.innerText = puntos;
+                        
+                        verificarVictoria();
+                    }
+
+                    moverFantasmas();
+                }
+            }
+
+            revisarChoque();
+        });
+
+        function revisarChoque() {
+            if (juegoTerminado) return; 
+            for (let f of fantasmas) {
+                if (pacman.x === f.x && pacman.y === f.y) {
+                    juegoTerminado = true; 
+                    clearInterval(reloj);  
+                    textoEstado.style.color = "#FF0000";
+                    textoEstado.innerText = "💥 ¡GAME OVER! Todo congelado.";
+                }
+            }
+        }
+
+        function actualizar() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            dibujarMapa();
+            dibujarPacman();
+            dibujarFantasmas();
+            revisarChoque(); 
+            requestAnimationFrame(actualizar);
+        }
+
+        actualizar();
+    </script>
+</body>
+</html>
